@@ -97,6 +97,39 @@ type commandPayload struct {
 	Command  string `json:"command"`
 }
 
+type filesPathPayload struct {
+	ServerID string `json:"serverId"`
+	Path     string `json:"path"`
+}
+
+type filesWritePayload struct {
+	ServerID string `json:"serverId"`
+	Path     string `json:"path"`
+	Content  string `json:"content"`
+}
+
+type filesRenamePayload struct {
+	ServerID string `json:"serverId"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+}
+
+// --- daemon -> panel file results (correlated by Envelope.ID) ---
+
+type fileEntry struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"` // "file" | "dir"
+	Size     int64  `json:"size"`
+	Modified string `json:"modified"`
+}
+
+type filesResult struct {
+	OK      bool        `json:"ok"`
+	Error   string      `json:"error,omitempty"`
+	Entries []fileEntry `json:"entries,omitempty"`
+	Content string      `json:"content,omitempty"`
+}
+
 // newEnvelope marshals a typed payload into an Envelope of the given type.
 func newEnvelope(typ string, payload any) (Envelope, error) {
 	raw, err := json.Marshal(payload)

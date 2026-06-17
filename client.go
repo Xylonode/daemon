@@ -32,6 +32,12 @@ func (s *sender) send(typ string, payload any) {
 	if err != nil {
 		return
 	}
+	s.sendRaw(env)
+}
+
+// sendRaw writes a fully-formed envelope (used for responses that must carry a
+// correlation id).
+func (s *sender) sendRaw(env Envelope) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.conn == nil {
@@ -93,15 +99,18 @@ func runSession(ctx context.Context, cfg config, snd *sender, mgr *manager) erro
 		if err := json.Unmarshal(data, &env); err != nil {
 			continue
 		}
-		dispatch(mgr, env)
+		dispatch(snd, mgr, env)
 	}
 }
 
 // dispatch routes a panel command to the Docker manager. Long operations run in
 // their own goroutine (using a background context so a WS blip doesn't abort an
 // in-flight container action) to keep the read loop responsive.
-func dispatch(mgr *manager, env Envelope) {
+func dispatch(snd *sender, mgr *manager, env Envelope) {
 	switch env.Type {
+	case "files.list", "files.read", "files.write", "files.delete", "files.rename", "files.mkdir":
+		go handleFiles(snd, env)
+		return
 	case "server.create":
 		var p createPayload
 		if json.Unmarshal(env.Payload, &p) == nil {
@@ -138,6 +147,43 @@ func dispatch(mgr *manager, env Envelope) {
 	default:
 		log.Printf("ignoring unknown command: %s", env.Type)
 	}
+}
+
+// handleFiles runs a file operation and replies with a files.result carrying the
+// request's correlation id.
+func handleFiles(snd *sender, env Envelope) {
+	var res filesResult
+	switch env.Type {
+	case "files.list":
+		var p filesPathPayload
+		json.Unmarshal(env.Payload, &p)
+		res = fileList(p.ServerID, p.Path)
+	case "files.read":
+		var p filesPathPayload
+		json.Unmarshal(env.Payload, &p)
+		res = fileRead(p.ServerID, p.Path)
+	case "files.write":
+		var p filesWritePayload
+		json.Unmarshal(env.Payload, &p)
+		res = fileWrite(p.ServerID, p.Path, p.Content)
+	case "files.delete":
+		var p filesPathPayload
+		json.Unmarshal(env.Payload, &p)
+		res = fileDelete(p.ServerID, p.Path)
+	case "files.rename":
+		var p filesRenamePayload
+		json.Unmarshal(env.Payload, &p)
+		res = fileRename(p.ServerID, p.From, p.To)
+	case "files.mkdir":
+		var p filesPathPayload
+		json.Unmarshal(env.Payload, &p)
+		res = fileMkdir(p.ServerID, p.Path)
+	}
+	raw, err := json.Marshal(res)
+	if err != nil {
+		return
+	}
+	snd.sendRaw(Envelope{Type: "files.result", ID: env.ID, Payload: raw})
 }
 
 func refID(env Envelope) string {
