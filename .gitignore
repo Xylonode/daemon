@@ -1,0 +1,3 @@
+/xylonode-daemon
+*.test
+dist/
