@@ -58,6 +58,12 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	snd := &sender{}
+	mgr, err := newManager(snd.send)
+	if err != nil {
+		log.Fatalf("docker init failed: %v", err)
+	}
+
 	backoff := time.Second
 	const maxBackoff = 30 * time.Second
 	for {
@@ -66,7 +72,7 @@ func main() {
 			return
 		}
 
-		err := runSession(ctx, cfg)
+		err := runSession(ctx, cfg, snd, mgr)
 		if ctx.Err() != nil {
 			log.Print("shutting down")
 			return

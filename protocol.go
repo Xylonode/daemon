@@ -35,6 +35,68 @@ type heartbeatPayload struct {
 	Resources hostResources `json:"resources"`
 }
 
+type serverStatePayload struct {
+	ServerID string `json:"serverId"`
+	State    string `json:"state"`
+	ExitCode *int   `json:"exitCode,omitempty"`
+}
+
+type serverStats struct {
+	CPUPercent     float64 `json:"cpuPercent"`
+	MemoryMiB      float64 `json:"memoryMiB"`
+	DiskMiB        float64 `json:"diskMiB"`
+	NetworkRxBytes uint64  `json:"networkRxBytes"`
+	NetworkTxBytes uint64  `json:"networkTxBytes"`
+}
+
+type serverStatsPayload struct {
+	ServerID string      `json:"serverId"`
+	Stats    serverStats `json:"stats"`
+}
+
+type consoleLinePayload struct {
+	ServerID string `json:"serverId"`
+	Line     string `json:"line"`
+	Stream   string `json:"stream"` // "stdout" | "stderr"
+}
+
+// --- panel -> daemon command payloads ---
+
+type resourceLimits struct {
+	MemoryMiB  int `json:"memoryMiB"`
+	CPUPercent int `json:"cpuPercent"`
+	DiskMiB    int `json:"diskMiB"`
+}
+
+type portBinding struct {
+	IP            string `json:"ip"`
+	HostPort      int    `json:"hostPort"`
+	ContainerPort int    `json:"containerPort"`
+	Protocol      string `json:"protocol"`
+}
+
+type serverSpec struct {
+	Image   string            `json:"image"`
+	Startup string            `json:"startup"`
+	Env     map[string]string `json:"env"`
+	Limits  resourceLimits    `json:"limits"`
+	Ports   []portBinding     `json:"ports"`
+}
+
+type createPayload struct {
+	ServerID string     `json:"serverId"`
+	Spec     serverSpec `json:"spec"`
+}
+
+type serverRefPayload struct {
+	ServerID string `json:"serverId"`
+}
+
+type commandPayload struct {
+	ServerID string `json:"serverId"`
+	Command  string `json:"command"`
+}
+
 // newEnvelope marshals a typed payload into an Envelope of the given type.
 func newEnvelope(typ string, payload any) (Envelope, error) {
 	raw, err := json.Marshal(payload)
